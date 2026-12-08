@@ -29,3 +29,6 @@ Thumbs.db
 
 # output of scripts/e2e-demo.mjs
 e2e-output
+
+# rewritten by `next dev` on every start
+apps/web/AGENTS.md
