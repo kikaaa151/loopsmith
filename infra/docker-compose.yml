@@ -1,0 +1,115 @@
+# LoopSmith stack: web UI, worker, PostgreSQL and Redis.
+#
+# All relative paths are resolved against the REPOSITORY ROOT. Start it from there with
+#   docker compose up --build
+# (the root compose.yaml includes this file), or explicitly with
+#   docker compose --project-directory . -f infra/docker-compose.yml up --build
+#
+# Without a .env file the stack runs in demo mode (mock script, silent audio, gradients).
+
+x-app-environment: &app-environment
+  DATABASE_URL: postgresql://${POSTGRES_USER:-loopsmith}:${POSTGRES_PASSWORD:-loopsmith}@postgres:5432/${POSTGRES_DB:-loopsmith}
+  REDIS_URL: redis://redis:6379
+  STORAGE_DIR: /data
+
+# API keys and provider settings come from the optional root .env file.
+# The values above always win, so localhost URLs from .env never leak into containers.
+x-app-env-file: &app-env-file
+  - path: .env
+    required: false
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      # Local development defaults; override them in .env for anything that is not your laptop.
+      POSTGRES_USER: ${POSTGRES_USER:-loopsmith}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-loopsmith}
+      POSTGRES_DB: ${POSTGRES_DB:-loopsmith}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # BullMQ needs a Redis that never evicts keys.
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # One-shot job: applies pending Prisma migrations, then exits.
+  migrate:
+    image: loopsmith-worker
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.worker
+    working_dir: /app/packages/db
+    command: ['node_modules/.bin/prisma', 'migrate', 'deploy']
+    environment: *app-environment
+    restart: 'no'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker:
+    image: loopsmith-worker
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.worker
+    restart: unless-stopped
+    # On shutdown the worker finishes the render in progress before it exits.
+    stop_grace_period: 2m
+    env_file: *app-env-file
+    environment: *app-environment
+    volumes:
+      - media:/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  web:
+    image: loopsmith-web
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.web
+    restart: unless-stopped
+    env_file: *app-env-file
+    environment: *app-environment
+    ports:
+      - '${WEB_PORT:-3000}:3000'
+    volumes:
+      - media:/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redisdata:
+  # Rendered videos, shared between the worker (writes) and the web app (serves).
+  media:
