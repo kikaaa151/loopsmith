@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LoopSmith – from a topic to a vertical short video</title>
+    <meta
+      name="description"
+      content="LoopSmith is an open-source web app that turns a topic, a style and a language into a vertical 9:16 short video for TikTok, Reels and Shorts."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="LoopSmith – from a topic to a vertical short video" />
+    <meta
+      property="og:description"
+      content="Open-source prompt-to-video pipeline: Next.js, BullMQ, Prisma and FFmpeg. Runs without API keys in demo mode."
+    />
+    <meta property="og:url" content="https://kikaaa151.github.io/loopsmith/" />
+    <meta property="og:image" content="https://kikaaa151.github.io/loopsmith/poster.jpg" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b0b12;
+        --panel: #14141f;
+        --border: #272738;
+        --text: #e7e7ee;
+        --muted: #a3a3b5;
+        --violet: #8b5cf6;
+        --fuchsia: #d946ef;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(60rem 30rem at 85% -10%, rgb(139 92 246 / 0.18), transparent 60%),
+          radial-gradient(50rem 28rem at -10% 10%, rgb(217 70 239 / 0.12), transparent 60%), var(--bg);
+        color: var(--text);
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          'Helvetica Neue',
+          Arial,
+          sans-serif;
+        line-height: 1.6;
+      }
+      main,
+      header,
+      footer {
+        width: min(100% - 2.5rem, 66rem);
+        margin-inline: auto;
+      }
+      a {
+        color: #c4b5fd;
+      }
+      a:focus-visible,
+      video:focus-visible {
+        outline: 2px solid #a78bfa;
+        outline-offset: 3px;
+        border-radius: 0.5rem;
+      }
+      header {
+        padding-block: 3.5rem 2rem;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        font-size: 1.15rem;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+      }
+      h1 {
+        margin: 1.75rem 0 1rem;
+        max-width: 18ch;
+        font-size: clamp(2.2rem, 6vw, 3.6rem);
+        line-height: 1.08;
+        letter-spacing: -0.02em;
+      }
+      h1 span {
+        background: linear-gradient(90deg, #a78bfa, #e879f9);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .lead {
+        max-width: 60ch;
+        margin: 0;
+        color: var(--muted);
+        font-size: 1.15rem;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-top: 1.75rem;
+      }
+      .button {
+        display: inline-block;
+        padding: 0.7rem 1.15rem;
+        border: 1px solid var(--border);
+        border-radius: 0.75rem;
+        background: var(--panel);
+        color: var(--text);
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .button:hover {
+        border-color: #4c4c6a;
+      }
+      .button.primary {
+        border-color: transparent;
+        background: linear-gradient(135deg, var(--violet), var(--fuchsia));
+        color: #fff;
+      }
+      section {
+        padding-block: 2.25rem;
+      }
+      h2 {
+        margin: 0 0 1rem;
+        font-size: 1.6rem;
+        letter-spacing: -0.01em;
+      }
+      .demo {
+        display: grid;
+        grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
+        gap: 2.5rem;
+        align-items: center;
+      }
+      .phone {
+        padding: 0.6rem;
+        border: 1px solid var(--border);
+        border-radius: 1.75rem;
+        background: #05050a;
+        box-shadow: 0 30px 80px -30px rgb(139 92 246 / 0.55);
+      }
+      video {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 9 / 16;
+        border-radius: 1.25rem;
+        background: #000;
+      }
+      .note {
+        color: var(--muted);
+      }
+      ul.plain,
+      ol.steps,
+      ul.cards {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      ul.plain li {
+        position: relative;
+        margin-block: 0.5rem;
+        padding-left: 1.4rem;
+      }
+      ul.plain li::before {
+        content: '';
+        position: absolute;
+        top: 0.65em;
+        left: 0.2rem;
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--violet), var(--fuchsia));
+      }
+      ol.steps,
+      ul.cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+        gap: 1rem;
+      }
+      ol.steps {
+        counter-reset: step;
+      }
+      ol.steps li,
+      ul.cards li {
+        padding: 1.1rem 1.2rem;
+        border: 1px solid var(--border);
+        border-radius: 1rem;
+        background: var(--panel);
+      }
+      ol.steps li {
+        counter-increment: step;
+      }
+      ol.steps li::before {
+        content: counter(step);
+        display: grid;
+        place-items: center;
+        width: 1.9rem;
+        height: 1.9rem;
+        margin-bottom: 0.6rem;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--violet), var(--fuchsia));
+        color: #fff;
+        font-weight: 700;
+      }
+      li strong {
+        display: block;
+        margin-bottom: 0.2rem;
+      }
+      li span {
+        color: var(--muted);
+      }
+      pre {
+        margin: 0.75rem 0 1.25rem;
+        padding: 1rem 1.2rem;
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: 0.9rem;
+        background: #0f0f18;
+        font-size: 0.95rem;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
+      }
+      .callout {
+        padding: 1rem 1.2rem;
+        border: 1px solid #3b2f63;
+        border-radius: 1rem;
+        background: rgb(139 92 246 / 0.08);
+      }
+      footer {
+        padding-block: 2rem 3rem;
+        border-top: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+      @media (max-width: 46rem) {
+        .demo {
+          grid-template-columns: 1fr;
+        }
+        .phone {
+          max-width: 19rem;
+          margin-inline: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="favicon.svg" alt="" width="40" height="40" />
+        LoopSmith
+      </div>
+      <h1>From a topic to a <span>vertical short video</span></h1>
+      <p class="lead">
+        LoopSmith is an open-source web app that turns a topic, a style and a language into a 9:16
+        video for TikTok, Instagram Reels and YouTube Shorts: script, voice-over, images, subtitles,
+        transitions and music.
+      </p>
+      <p class="actions">
+        <a class="button primary" href="https://github.com/kikaaa151/loopsmith">View on GitHub</a>
+        <a class="button" href="https://github.com/kikaaa151/loopsmith/blob/main/README.md"
+          >Documentation</a
+        >
+        <a
+          class="button"
+          href="https://github.com/kikaaa151/loopsmith/blob/main/README.cs.md"
+          hreflang="cs"
+          lang="cs"
+          >Dokumentace česky</a
+        >
+      </p>
+    </header>
+
+    <main>
+      <section aria-labelledby="demo-title">
+        <div class="demo">
+          <div class="phone">
+            <video controls playsinline preload="metadata" poster="poster.jpg" width="1080" height="1920">
+              <source src="demo.mp4" type="video/mp4" />
+              <a href="demo.mp4">Download the demo video (MP4)</a>
+            </video>
+          </div>
+          <div>
+            <h2 id="demo-title">A real render, made without any API keys</h2>
+            <p>
+              This clip was produced by the project's automated end-to-end test: the whole stack
+              was started with Docker Compose, a job was created through the public API and the
+              worker rendered the MP4 (1080x1920, 30 fps, H.264 + AAC).
+            </p>
+            <p class="note">
+              It ran in demo mode, so what you see is placeholder content: a template script, silent
+              narration with captions, generated gradient backgrounds and synthesized ambient music.
+              With API keys the same pipeline uses an LLM for the script, ElevenLabs for the voice
+              and Pexels for the photos.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="how-title">
+        <h2 id="how-title">How it works</h2>
+        <ol class="steps">
+          <li>
+            <strong>Describe the video</strong
+            ><span>Enter a topic and pick a style and a language in the web UI.</span>
+          </li>
+          <li>
+            <strong>Queue the job</strong
+            ><span>The Next.js backend stores it in PostgreSQL and queues it with BullMQ in Redis.</span>
+          </li>
+          <li>
+            <strong>Write the script</strong
+            ><span>The worker asks an LLM for a hook, three to five points and a call to action.</span>
+          </li>
+          <li>
+            <strong>Voice and images</strong
+            ><span>Narration is generated for every scene and a matching picture is fetched.</span>
+          </li>
+          <li>
+            <strong>Render</strong
+            ><span>FFmpeg builds the MP4 with burned-in subtitles, transitions and music.</span>
+          </li>
+          <li>
+            <strong>Watch and download</strong
+            ><span>The UI follows the job live and offers playback and download.</span>
+          </li>
+        </ol>
+      </section>
+
+      <section aria-labelledby="features-title">
+        <h2 id="features-title">What you get</h2>
+        <ul class="cards">
+          <li>
+            <strong>Swappable providers</strong
+            ><span
+              >LLM, text to speech and images sit behind small interfaces: any OpenAI-compatible
+              API, ElevenLabs and Pexels are built in.</span
+            >
+          </li>
+          <li>
+            <strong>Demo mode</strong
+            ><span
+              >Every provider has a key-less fallback, so the full pipeline runs and renders a real
+              video with no accounts at all.</span
+            >
+          </li>
+          <li>
+            <strong>Background rendering</strong
+            ><span>A separate worker process renders the videos, with live progress in the UI.</span>
+          </li>
+          <li>
+            <strong>One command to start</strong
+            ><span>Docker Compose brings up the web app, the worker, PostgreSQL and Redis.</span>
+          </li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="run-title">
+        <h2 id="run-title">Run it yourself</h2>
+        <p>With Docker, then open <code>http://localhost:3000</code>:</p>
+        <pre><code>git clone https://github.com/kikaaa151/loopsmith.git
+cd loopsmith
+docker compose up --build</code></pre>
+        <p>Or render one video from the command line (needs Node.js, pnpm and FFmpeg only):</p>
+        <pre><code>pnpm install
+pnpm demo --topic "How volcanoes work" --language en</code></pre>
+        <p class="callout">
+          This page is a static showcase. LoopSmith itself needs a server (Next.js, PostgreSQL, Redis
+          and FFmpeg), which GitHub Pages cannot provide, so there is no hosted instance to try here.
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      Open source under the
+      <a href="https://github.com/kikaaa151/loopsmith/blob/main/LICENSE">MIT license</a>. Source
+      code on <a href="https://github.com/kikaaa151/loopsmith">GitHub</a>.
+    </footer>
+  </body>
+</html>
