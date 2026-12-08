@@ -1,0 +1,8 @@
+# Entry point so that a plain `docker compose up` works from the repository root.
+# The actual stack lives in infra/docker-compose.yml.
+name: loopsmith
+
+include:
+  - path: infra/docker-compose.yml
+    # Resolve relative paths and the optional .env file against the repository root.
+    project_directory: .

@@ -1,0 +1,49 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Enum values are lower-case on purpose: they match the string unions in @loopsmith/shared.
+enum JobStatus {
+  queued
+  processing
+  completed
+  failed
+}
+
+enum JobStage {
+  queued
+  script
+  audio
+  images
+  render
+  done
+}
+
+model VideoJob {
+  id          String    @id @default(cuid())
+  topic       String
+  style       String
+  language    String
+  status      JobStatus @default(queued)
+  stage       JobStage  @default(queued)
+  /// 0-100
+  progress    Int       @default(0)
+  /// Generated script (hook, points, cta), see `scriptSchema` in @loopsmith/shared.
+  script      Json?
+  /// Names of the providers that produced the video, e.g. {"llm":"mock","tts":"silent","images":"gradient"}.
+  providers   Json?
+  /// Path of the rendered MP4 relative to STORAGE_DIR.
+  videoPath   String?
+  durationSec Float?
+  error       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([createdAt])
+  @@map("video_jobs")
+}

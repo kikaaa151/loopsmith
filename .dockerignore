@@ -1,0 +1,14 @@
+.git
+.github
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/*.tsbuildinfo
+packages/db/src/generated
+data
+e2e-output
+.env
+.env.*
+!.env.example
+*.md

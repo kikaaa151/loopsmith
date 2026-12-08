@@ -1,0 +1,35 @@
+# syntax=docker/dockerfile:1
+# Build context: the repository root (see infra/docker-compose.yml).
+
+FROM node:24-trixie-slim AS base
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+ENV PNPM_CONFIG_STORE_DIR=/pnpm/store
+ENV CI=true
+RUN npm install --global pnpm@12.26.0
+WORKDIR /app
+
+FROM base AS build
+# Download dependencies from the lockfile alone so this layer stays cached until it changes.
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch
+COPY . .
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --frozen-lockfile --offline --filter "@loopsmith/worker..."
+RUN pnpm --filter @loopsmith/worker build
+# Drop devDependencies (TypeScript, tsup, Vitest, ...) before the files are copied to the runtime image.
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --frozen-lockfile --offline --prod --filter "@loopsmith/worker..."
+
+FROM node:24-trixie-slim AS runner
+# FFmpeg renders the video; DejaVu is the default subtitle font (covers Latin diacritics).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build --chown=node:node /app ./
+# Mount point of the shared media volume; it must be writable by the unprivileged user.
+RUN mkdir -p /data && chown node:node /data
+USER node
+CMD ["node", "apps/worker/dist/index.js"]

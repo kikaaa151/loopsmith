@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # The render integration test of @loopsmith/video runs only when FFmpeg is available.
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Check formatting
+        run: pnpm format:check
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+  e2e:
+    name: Docker Compose end-to-end (demo mode)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Start the stack
+        run: docker compose up --build --detach
+
+      - name: Render a demo video through the API
+        run: node scripts/e2e-demo.mjs
+
+      - name: Verify the rendered video
+        run: |
+          id="$(jq -r .id e2e-output/job.json)"
+          docker compose exec -T worker ffprobe -v error \
+            -show_entries stream=codec_type,codec_name,width,height,r_frame_rate:format=duration \
+            -of json "/data/videos/${id}.mp4" | tee e2e-output/ffprobe.json
+          jq -e '[.streams[] | select(.codec_type == "video")][0]
+                 | .codec_name == "h264" and .width == 1080 and .height == 1920' e2e-output/ffprobe.json
+          jq -e 'any(.streams[]; .codec_type == "audio" and .codec_name == "aac")' e2e-output/ffprobe.json
+
+      - name: Upload the demo video
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: demo-video
+          path: e2e-output/
+          if-no-files-found: warn
+
+      - name: Dump container logs
+        if: failure()
+        run: docker compose logs --no-color --tail 300
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes

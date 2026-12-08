@@ -1,0 +1,41 @@
+{
+  "name": "loopsmith",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Turn a topic and a style into a vertical 9:16 short video (TikTok / Reels / Shorts).",
+  "license": "MIT",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @loopsmith/web --filter @loopsmith/worker dev",
+    "dev:web": "pnpm --filter @loopsmith/web dev",
+    "dev:worker": "pnpm --filter @loopsmith/worker dev",
+    "build": "pnpm -r build",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:generate": "pnpm --filter @loopsmith/db generate",
+    "db:migrate": "pnpm --filter @loopsmith/db migrate:deploy",
+    "db:migrate:dev": "pnpm --filter @loopsmith/db migrate:dev",
+    "demo": "pnpm --filter @loopsmith/worker demo",
+    "docker:up": "docker compose up --build",
+    "docker:down": "docker compose down"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@next/eslint-plugin-next": "^16.5.1",
+    "@types/node": "catalog:",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "typescript": "catalog:",
+    "typescript-eslint": "^8.60.0"
+  }
+}
