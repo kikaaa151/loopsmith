@@ -51,6 +51,8 @@ describe('loadConfig', () => {
   it('falls back with a warning when a real provider is requested without its key', () => {
     const config = loadConfig({
       LLM_PROVIDER: 'openai',
+      // Copied from .env.example: the official endpoint is useless without a key.
+      LLM_BASE_URL: 'https://api.openai.com/v1/',
       TTS_PROVIDER: 'elevenlabs',
       IMAGE_PROVIDER: 'pexels',
     })

@@ -1,9 +1,18 @@
 import { existsSync } from 'node:fs'
+import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 
-/** Walks up from `start` to the directory containing `pnpm-workspace.yaml` (the monorepo root). */
+const VIDEOS_FOLDER = 'videos'
+const WORK_FOLDER = 'work'
+
+/**
+ * Walks up from `start` to the directory containing `pnpm-workspace.yaml` (the monorepo root).
+ *
+ * The `turbopackIgnore` comments in this file tell the Next.js bundler that these runtime
+ * paths are not build inputs; without them it copies the whole project into the build output.
+ */
 export function findRepoRoot(start: string = process.cwd()): string | undefined {
-  let dir = path.resolve(start)
+  let dir = path.resolve(/* turbopackIgnore: true */ start)
   for (;;) {
     if (existsSync(path.join(dir, 'pnpm-workspace.yaml'))) return dir
     const parent = path.dirname(dir)
@@ -13,12 +22,13 @@ export function findRepoRoot(start: string = process.cwd()): string | undefined 
 }
 
 /**
- * Web and worker run with different working directories, so a relative STORAGE_DIR is
- * anchored at the monorepo root to make both resolve to the same folder.
+ * Web and worker run with different working directories, so relative paths from the
+ * configuration (STORAGE_DIR, BACKGROUND_MUSIC_PATH) are anchored at the monorepo root
+ * to make both processes resolve them to the same place.
  */
-export function resolveStorageDir(storageDir: string, cwd: string = process.cwd()): string {
-  if (path.isAbsolute(storageDir)) return path.normalize(storageDir)
-  return path.resolve(findRepoRoot(cwd) ?? cwd, storageDir)
+export function resolveFromRepoRoot(target: string, cwd: string = process.cwd()): string {
+  if (path.isAbsolute(target)) return path.normalize(target)
+  return path.resolve(findRepoRoot(cwd) ?? cwd, target)
 }
 
 /**
@@ -44,14 +54,21 @@ export function assertSafeJobId(jobId: string): string {
 
 /** Path of a rendered video relative to the storage directory (the value stored in the DB). */
 export function videoRelativePath(jobId: string): string {
-  return `videos/${assertSafeJobId(jobId)}.mp4`
+  return `${VIDEOS_FOLDER}/${assertSafeJobId(jobId)}.mp4`
 }
 
 export function videoFilePath(storageDir: string, jobId: string): string {
-  return path.join(storageDir, 'videos', `${assertSafeJobId(jobId)}.mp4`)
+  return path.join(storageDir, VIDEOS_FOLDER, `${assertSafeJobId(jobId)}.mp4`)
 }
 
 /** Scratch directory for the intermediate files of one job. */
 export function jobWorkDir(storageDir: string, jobId: string): string {
-  return path.join(storageDir, 'work', assertSafeJobId(jobId))
+  return path.join(storageDir, WORK_FOLDER, assertSafeJobId(jobId))
+}
+
+/** Creates the folders the two helpers above point into. */
+export async function ensureStorageDirs(storageDir: string): Promise<void> {
+  for (const folder of [VIDEOS_FOLDER, WORK_FOLDER]) {
+    await mkdir(path.join(/* turbopackIgnore: true */ storageDir, folder), { recursive: true })
+  }
 }

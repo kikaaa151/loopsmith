@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { resolveStorageDir } from './storage'
+import { resolveFromRepoRoot } from './storage'
 
 const DEFAULT_LLM_BASE_URL = 'https://api.openai.com/v1'
 
@@ -47,6 +47,7 @@ export interface AppConfig {
   images: { provider: 'pexels' | 'gradient'; apiKey: string | undefined }
   ffmpegPath: string
   ffprobePath: string
+  /** Absolute path of the optional background track. */
   musicPath: string | undefined
   musicVolume: number
   subtitleFont: string
@@ -76,8 +77,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const warnings: string[] = []
 
   // A key-less OpenAI-compatible endpoint (Ollama, LM Studio) is valid when chosen explicitly.
+  // The official OpenAI URL does not count: it always needs a key, so that case falls back.
+  const llmBaseUrl = (e.LLM_BASE_URL ?? DEFAULT_LLM_BASE_URL).replace(/\/+$/, '')
   const llmUsable =
-    Boolean(e.LLM_API_KEY) || (e.LLM_PROVIDER === 'openai' && Boolean(e.LLM_BASE_URL))
+    Boolean(e.LLM_API_KEY) || (e.LLM_PROVIDER === 'openai' && llmBaseUrl !== DEFAULT_LLM_BASE_URL)
   const llmProvider = e.LLM_PROVIDER !== 'mock' && llmUsable ? 'openai' : 'mock'
   if (e.LLM_PROVIDER === 'openai' && llmProvider === 'mock') {
     warnings.push('LLM_PROVIDER=openai but LLM_API_KEY is not set - using the mock script writer.')
@@ -96,11 +99,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   return {
     databaseUrl: e.DATABASE_URL,
     redisUrl: e.REDIS_URL,
-    storageDir: resolveStorageDir(e.STORAGE_DIR),
+    storageDir: resolveFromRepoRoot(e.STORAGE_DIR),
     llm: {
       provider: llmProvider,
       apiKey: e.LLM_API_KEY,
-      baseUrl: (e.LLM_BASE_URL ?? DEFAULT_LLM_BASE_URL).replace(/\/+$/, ''),
+      baseUrl: llmBaseUrl,
       model: e.LLM_MODEL,
     },
     tts: {
@@ -112,7 +115,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     images: { provider: imageProvider, apiKey: e.PEXELS_API_KEY },
     ffmpegPath: e.FFMPEG_PATH,
     ffprobePath: e.FFPROBE_PATH,
-    musicPath: e.BACKGROUND_MUSIC_PATH,
+    musicPath: e.BACKGROUND_MUSIC_PATH ? resolveFromRepoRoot(e.BACKGROUND_MUSIC_PATH) : undefined,
     musicVolume: e.MUSIC_VOLUME,
     subtitleFont: e.SUBTITLE_FONT,
     workerConcurrency: e.WORKER_CONCURRENCY,
