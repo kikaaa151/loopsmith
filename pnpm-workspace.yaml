@@ -1,0 +1,24 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Dependencies allowed to run install scripts. Everything else is blocked by pnpm.
+# msgpackr-extract is an optional native speed-up for BullMQ; the pure JS fallback is enough.
+allowBuilds:
+  '@prisma/engines': true
+  esbuild: true
+  msgpackr-extract: false
+  prisma: true
+
+# Single source of truth for versions shared by several workspace packages.
+catalog:
+  '@prisma/adapter-pg': 7.10.1
+  '@prisma/client': 7.10.1
+  '@types/node': ^24.19.4
+  bullmq: ^6.7.13
+  ioredis: ^6.1.1
+  prisma: 7.10.1
+  typescript: ^6.0.3
+  vite: ^8.0.0
+  vitest: ^5.1.2
+  zod: ^4.6.7
